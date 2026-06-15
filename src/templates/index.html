@@ -1,0 +1,261 @@
+{% macro render_result_panel(result, field_labels, result_context, batch_job_id=none) %}
+<section class="panel result-panel">
+  <div class="result-header">
+    <div>
+      <p class="eyebrow">{{ result_context }}</p>
+      <h2>{{ result.filename }}</h2>
+      {% if batch_job_id %}
+      <a class="back-link" href="{{ url_for('batch_status_page', job_id=batch_job_id) }}">Back to batch dashboard</a>
+      {% endif %}
+    </div>
+    <span class="status-pill status-{{ result.summary_status|lower|replace(' ', '-') }}">{{ result.summary_status }}</span>
+  </div>
+
+  <div class="metric-row">
+    <div class="metric-card">
+      <span class="metric-label">OCR Confidence</span>
+      <strong>{{ result.ocr_confidence }}%</strong>
+    </div>
+    <div class="metric-card">
+      <span class="metric-label">Processing Time</span>
+      <strong>{{ result.processing_seconds }}s</strong>
+    </div>
+    <div class="metric-card">
+      <span class="metric-label">Government Warning</span>
+      <strong>{{ result.government_warning_result.status }}</strong>
+    </div>
+  </div>
+
+  {% if result.image_quality_warning %}
+  <div class="message warning">{{ result.image_quality_warning }}</div>
+  {% endif %}
+
+  <div class="review-grid">
+    <div class="image-frame">
+      {% if result.image_data_url %}
+      <img src="{{ result.image_data_url }}" alt="Uploaded alcohol label preview">
+      {% else %}
+      <div class="pdf-placeholder">PDF preview unavailable in this MVP build.</div>
+      {% endif %}
+    </div>
+
+    <div class="details-stack">
+      <div class="subsection">
+        <h3>Field Matching</h3>
+        <table class="results-table">
+          <thead>
+            <tr>
+              <th>Field</th>
+              <th>Status</th>
+              <th>Expected</th>
+              <th>Detected</th>
+              <th>Why</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in result.comparisons.values() %}
+            <tr>
+              <td>{{ item.field }}</td>
+              <td><span class="status-pill status-{{ item.status|lower|replace(' ', '-') }}">{{ item.status }}</span></td>
+              <td>{{ item.expected or "-" }}</td>
+              <td>{{ item.actual or "-" }}</td>
+              <td>{{ item.reason }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="subsection">
+        <h3>Government Warning Validation</h3>
+        <p><strong>Status:</strong> {{ result.government_warning_result.status }}</p>
+        <p>{{ result.government_warning_result.reason }}</p>
+      </div>
+
+      <div class="subsection">
+        <h3>Detected Fields</h3>
+        <div class="field-pill-grid">
+          {% for key, payload in result.extracted_fields.items() %}
+          <article class="field-pill">
+            <span class="field-name">{{ field_labels.get(key, key.replace('_', ' ')|title) }}</span>
+            <strong>{{ payload.value or "Not detected" }}</strong>
+            <small>Confidence {{ payload.confidence }}</small>
+          </article>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="subsection">
+    <h3>Extracted OCR Text</h3>
+    <pre class="ocr-text">{{ result.ocr_text }}</pre>
+  </div>
+</section>
+{% endmacro %}
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Alcohol Label Verification MVP</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  </head>
+  <body
+    data-batch-job-id="{{ batch_job_id or '' }}"
+    data-selected-batch-result-index="{{ selected_batch_result_index if selected_batch_result_index is defined else '' }}"
+    data-active-tab="{{ active_tab or ('batch' if batch_job_id else 'single') }}"
+  >
+    <main class="page-shell">
+      <section class="hero-card">
+        <p class="eyebrow">Standalone Tesseract Prototype</p>
+        <h1>Leo's Alcohol Label Verification</h1>
+        <p class="hero-copy">
+          Upload one label or a full batch, extract OCR text locally, compare it to application data,
+          and surface explainable review findings for compliance staff.
+        </p>
+      </section>
+
+      {% if error %}
+      <section class="message error">{{ error }}</section>
+      {% endif %}
+
+      <section class="panel review-tabs">
+        <div class="tab-list" role="tablist" aria-label="Review mode">
+          <button type="button" class="tab-button" id="single-review-tab" role="tab" aria-controls="single-review-panel" data-tab="single">Single Label Review</button>
+          <button type="button" class="tab-button" id="batch-review-tab" role="tab" aria-controls="batch-review-panel" data-tab="batch">Batch Review</button>
+        </div>
+
+        <section class="tab-panel" id="single-review-panel" role="tabpanel" aria-labelledby="single-review-tab" data-tab-panel="single">
+          <form action="{{ url_for('analyze_single') }}" method="post" enctype="multipart/form-data" class="stack-form">
+            <label>
+              Label Image
+              <input type="file" name="label_file" accept=".png,.jpg,.jpeg,.pdf" required>
+            </label>
+
+            <div class="subsection">
+              <h3>Application Data</h3>
+              <div class="field-grid">
+                {% for key, label in field_labels.items() %}
+                <label>
+                  {{ label }}
+                  <input type="text" name="{{ key }}" value="{{ defaults.get(key, '') }}">
+                </label>
+                {% endfor %}
+              </div>
+            </div>
+
+            <label>
+              Optional JSON Metadata
+              <textarea name="application_json" rows="6" placeholder='{"brand_name": "Stone&apos;s Throw", "alcohol_content": "45% Alc./Vol."}'></textarea>
+            </label>
+
+            <label>
+              Optional CSV/JSON Metadata File
+              <input type="file" name="application_data_file" accept=".csv,.json">
+            </label>
+
+            <button type="submit">Analyze Label</button>
+          </form>
+        </section>
+
+        <section class="tab-panel" id="batch-review-panel" role="tabpanel" aria-labelledby="batch-review-tab" data-tab-panel="batch">
+          <form action="{{ url_for('analyze_batch') }}" method="post" enctype="multipart/form-data" class="stack-form">
+            <label>
+              Label Images
+              <input type="file" name="label_files" accept=".png,.jpg,.jpeg,.pdf" multiple required>
+            </label>
+
+            <p class="help-text">
+              Provide shared defaults below or upload a CSV/JSON mapping file with a `filename` column for label-specific metadata.
+            </p>
+
+            <div class="field-grid">
+              {% for key, label in field_labels.items() %}
+              <label>
+                {{ label }}
+                <input type="text" name="{{ key }}">
+              </label>
+              {% endfor %}
+            </div>
+
+            <label>
+              Batch Metadata File
+              <input type="file" name="batch_application_data_file" accept=".csv,.json">
+            </label>
+
+            <button type="submit">Start Batch Processing</button>
+          </form>
+        </section>
+      </section>
+
+      {% set is_batch_detail = result and batch_job_id and result_context == "Batch Result Detail" %}
+      {% if result and not is_batch_detail %}
+      {{ render_result_panel(result, field_labels, result_context or "Single Label Result") }}
+      {% endif %}
+
+      {% if batch_job_id %}
+      <section class="panel result-panel" id="batch-dashboard">
+        <div class="result-header">
+          <div>
+            <p class="eyebrow">Batch Review Dashboard</p>
+            <h2>Job {{ batch_job_id }}</h2>
+          </div>
+          <span class="status-pill status-{{ batch_job.status }}">{{ batch_job.status|title }}</span>
+        </div>
+
+        <div class="metric-row" id="batch-metrics">
+          <div class="metric-card">
+            <span class="metric-label">Processed</span>
+            <strong>{{ batch_job.processed }} / {{ batch_job.total }}</strong>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">Passed</span>
+            <strong>{{ batch_job.passed }}</strong>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">Review Needed</span>
+            <strong>{{ batch_job.review_needed }}</strong>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">Failed</span>
+            <strong>{{ batch_job.failed }}</strong>
+          </div>
+        </div>
+
+        <div id="batch-errors">
+          {% for error_item in batch_job.errors %}
+          <div class="message error">{{ error_item.filename }}: {{ error_item.message }}</div>
+          {% endfor %}
+        </div>
+
+        <div class="batch-results" id="batch-results">
+          {% for item in batch_job.results %}
+          <a
+            class="batch-card-link{% if selected_batch_result_index is defined and selected_batch_result_index == loop.index0 %} is-active{% endif %}"
+            href="{{ url_for('batch_result_detail', job_id=batch_job_id, result_index=loop.index0) }}"
+            aria-label="Open details for {{ item.filename }}"
+          >
+            <article class="batch-card">
+              <div class="result-header compact">
+                <h3>{{ item.filename }}</h3>
+                <span class="status-pill status-{{ item.summary_status|lower|replace(' ', '-') }}">{{ item.summary_status }}</span>
+              </div>
+              <p>OCR confidence {{ item.ocr_confidence }}% in {{ item.processing_seconds }}s</p>
+              <p>{{ item.government_warning_result.reason }}</p>
+            </article>
+          </a>
+          {% endfor %}
+        </div>
+      </section>
+      {% endif %}
+
+      {% if is_batch_detail %}
+      {{ render_result_panel(result, field_labels, result_context, batch_job_id) }}
+      {% endif %}
+    </main>
+
+    <script src="{{ url_for('static', filename='app.js') }}"></script>
+  </body>
+</html>

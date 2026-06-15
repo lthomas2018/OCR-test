@@ -1,0 +1,6 @@
+filename,brand_name,class_type,alcohol_content,net_contents,producer_name,producer_address,country_of_origin
+label_match.png,STONE'S THROW,Kentucky Straight Bourbon Whiskey,45% Alc./Vol.,750 mL,Produced By Example Distilling Co.,"123 Main St, Frankfort, KY",United States
+label_mismatch_abv.png,STONE'S THROW,Kentucky Straight Bourbon Whiskey,45% Alc./Vol.,750 mL,Produced By Example Distilling Co.,"123 Main St, Frankfort, KY",United States
+label_missing_warning.png,HARBOR LIGHT,American Vodka,40% Alc./Vol.,1 L,Produced By Harbor Spirits LLC,"55 Water St, Portland, ME",United States
+label_low_quality.png,RIVER ROAD,Small Batch Gin,42% Alc./Vol.,750 mL,Produced By River Road Distilling,"88 Market St, Louisville, KY",United States
+label_unreadable.png,CANYON DUST,Straight Bourbon Whiskey,45% Alc./Vol.,750 mL,Produced By Test Distilling Co.,"123 Main St, Frankfort, KY",United States
