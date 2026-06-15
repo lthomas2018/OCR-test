@@ -21,6 +21,7 @@ The interface keeps single-label review and batch review as separate tabs. Batch
 - Standard Python libraries for CSV/JSON parsing, threading, and batch job management.
 - HTML, CSS, and lightweight JavaScript for the browser UI.
 - Python `unittest` for logic and route regression tests.
+- ChatGPT and CodexAI for requirements documentation and code generation
 
 ## Assumptions
 
